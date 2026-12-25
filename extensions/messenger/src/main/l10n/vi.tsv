@@ -931,6 +931,8 @@ people.title	Ẩn những người bạn có thể biết
 people.description	Ẩn các liên hệ được đề xuất trong mục trò chuyện, tìm kiếm, tin (stories), và các tab 'Liên hệ' và 'Thông báo'. Phù hợp với những người dùng chỉ muốn nhìn thấy những người họ quen biết.
 friend_requests.title	Ẩn thẻ lời mời kết bạn
 friend_requests.description	Ẩn thẻ lời mời kết bạn trong danh sách trò chuyện. Sẽ không chấp nhận hoặc từ chối bất kỳ lời mời nào.
+inbox_swipe_ios.title	Vuốt hội thoại kiểu iOS
+inbox_swipe_ios.description	Vuốt trái để mở Khác và Lưu trữ. Vuốt phải để chọn Đã đọc hoặc Chưa đọc. Các nút tùy cuộc trò chuyện. Ghim nằm trong Khác. Khởi động lại Messenger sau khi bật.
 community_inbox.title	Ẩn phòng chat cộng đồng đã tham gia
 community_inbox.description	Ẩn các phòng chat cộng đồng đã tham gia trong danh sách trò chuyện chính. Tìm kiếm và thư mục cộng đồng vẫn sẽ hiển thị các phòng chat này. Có hiệu lực vào lần làm mới danh sách tiếp theo.
 growth.title	Ẩn lời nhắc quảng cáo tương tác

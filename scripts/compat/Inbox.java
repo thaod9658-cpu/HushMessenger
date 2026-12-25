@@ -54,6 +54,9 @@ import static compat.Drawer.*;
 
 /** The inbox: Meta AI cells and grids, community chats, inbox refresh, emoji and the search icon. */
 final class Inbox {
+    static List<Method> inboxSwipe(List<ClassDef> classes) {
+        return InboxSwipeGraph.find(classes).hooks;
+    }
 
     /**
      * Mirrors NativeMediaControls.kt discoverAiCells: the cell is the one class of its name whose constructor stores its

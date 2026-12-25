@@ -50,7 +50,9 @@ public final class TabSwipe {
     /** The same work against a route given to it, which is how a test drives it without a patched stub. */
     static View wrap(View root, Object home, String route) {
         try {
-            if (root == null || home == null || root.getParent() != null || !(Settings.tabSwipe() || TabSlide.on())) return root;
+            if (root == null || home == null || root.getParent() != null) return root;
+            boolean inbox = InboxSwipe.install();
+            if (!(Settings.tabSwipe() || TabSlide.on() || inbox)) return root;
             // The extension alone, or a patch that didn't prove the route, leaves the home screen stock.
             if (route == null || route.isEmpty()) return root;
             Route target = Route.of(route, home.getClass());
@@ -100,6 +102,73 @@ public final class TabSwipe {
         private boolean sideChecked;
         private final Matrix inverse = new Matrix();
         private final float[] point = new float[2];
+        final InboxSwipe.Frame inbox = new InboxSwipe.Frame();
+        private MotionEvent outsideDown;
+        private final Runnable dismissOutside = this::cancelOutside;
+
+        Object inboxHome() { return home; }
+
+        boolean inboxNestedScroll(float rawX, float rawY, View row) {
+            if (!(row instanceof ViewGroup)) return false;
+            int[] location = new int[2];
+            row.getLocationOnScreen(location);
+            return scrollsSideways((ViewGroup)row, rawX - location[0], rawY - location[1], 0);
+        }
+
+        private void clearOutside() {
+            removeCallbacks(dismissOutside);
+            if (outsideDown != null) outsideDown.recycle();
+            outsideDown = null;
+        }
+
+        private void cancelOutside() {
+            if (outsideDown == null || !inbox.outside) return;
+            inbox.swallow = true;
+            outsideDown.setAction(MotionEvent.ACTION_CANCEL);
+            try {
+                super.dispatchTouchEvent(outsideDown);
+            } finally {
+                clearOutside();
+            }
+        }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) clearOutside();
+            try {
+                inbox.before(event, slop);
+            } catch (RuntimeException | LinkageError error) {
+                inbox.reset();
+                Settings.hookFailedPrivately(InboxSwipe.KEY, "Can't check the open tray", error);
+                return true;
+            }
+            if (inbox.swallow) return true;
+            if (action == MotionEvent.ACTION_DOWN && inbox.outside) {
+                outsideDown = MotionEvent.obtainNoHistory(event);
+                postDelayed(dismissOutside, Math.max(1, ViewConfiguration.getLongPressTimeout() - 50));
+            }
+            if (!inbox.outside && outsideDown != null) clearOutside();
+            if (action == MotionEvent.ACTION_UP && inbox.outside) {
+                cancelOutside();
+                return true;
+            }
+            try {
+                return super.dispatchTouchEvent(event);
+            } finally {
+                if (action == MotionEvent.ACTION_CANCEL) {
+                    clearOutside();
+                    inbox.reset();
+                }
+            }
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            if (!focused) {
+                clearOutside();
+                inbox.reset();
+            }
+            super.onWindowFocusChanged(focused);
+        }
 
         SwipeFrame(Context context, Route route, Object home) {
             super(context);
@@ -121,6 +190,8 @@ public final class TabSwipe {
                     endSlide();
                     bar = TabSlide.on() ? barAt(Math.round(event.getRawX()), Math.round(event.getRawY())) : null;
                     onTabBar(event);
+                } else if (inbox.blocksTabs()) {
+                    return false;
                 } else if (action == MotionEvent.ACTION_MOVE && !taken && event.getPointerCount() == 1 && bar != null) {
                     float sideways = Math.abs(event.getX() - downX);
                     // Nothing on the bar scrolls, so a slop is enough to tell a slide from a tap.
@@ -207,6 +278,8 @@ public final class TabSwipe {
 
         @Override
         protected void onDetachedFromWindow() {
+            clearOutside();
+            inbox.reset();
             endFollow(false);
             super.onDetachedFromWindow();
         }

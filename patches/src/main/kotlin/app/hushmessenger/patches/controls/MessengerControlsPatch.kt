@@ -578,7 +578,8 @@ private fun controlPatch(key: String, title: String, summary: String, group: Str
                     discoveredControls.getValue(HIDDEN_CHAT_TAP).single()) { classDefByOrNull(it) } to hiddenChatStub()
             } else null
             val swipeRoute = if (TAB_SWIPE in selected) {
-                resolveTabSwipe(discoveredControls.getValue(TAB_SWIPE).single()) { classDefByOrNull(it) } to tabSwipeStub()
+                val route = resolveTabSwipe(discoveredControls.getValue(TAB_SWIPE).single()) { classDefByOrNull(it) }
+                route to tabSwipeStub(route)
             } else null
             val emojiFontHolder = if ("emoji_typeface" in selected) {
                 discoveredControls.getValue("emoji_typeface").single().emojiFontHolder { classDefByOrNull(it) }
@@ -768,7 +769,7 @@ private fun controlPatch(key: String, title: String, summary: String, group: Str
             inboxRoute?.let { (route, stub) -> stub.writeInboxRefreshRoute(route) }
             pinRoute?.let { (route, stub) -> stub.writePinnedChatRoute(route) }
             hiddenRoute?.let { (route, stub) -> stub.writeHiddenChatRoute(route) }
-            swipeRoute?.let { (route, stub) -> stub.writeTabSwipeRoute(route) }
+            swipeRoute?.let { (route, stub) -> stub.ensureTabSwipeRoute(route) }
             emojiFontHolder?.let { init ->
                 mutableClassDefBy(init.substringBefore("->")).methods.single { it.hookId() == init }.injectEmojiFontHolder()
             }
@@ -894,6 +895,52 @@ val tabBarScrollAwayPatch = controlPatch("tab_bar_scroll_away", "Hide the tab ba
 @Suppress("unused")
 val floatingTabBarPatch = controlPatch("floating_tab_bar", "Floating tab bar", "Switches the tab bar at the bottom to the floating style Messenger is trying out, which sits over your chats instead of below them. Messenger may keep its usual bar on some screens. Restart Messenger to see the change.",
     "Tab bar", FLOATING_TAB_BAR)
+// This control has a separate compatibility and replay contract. Never inherit 348119480's
+// experimental methods from one of the eleven other builds using the same release mapping.
+private var inboxSwipeApplied = false
+private val inboxSwipeResources = patch(description = "Record experimental Inbox swipe capability") {
+    dependsOn(settingsResources)
+    execute {
+        inboxSwipeApplied = false
+        document("AndroidManifest.xml").use { it.requireFeatureAbsent(INBOX_SWIPE) }
+    }
+    finalize {
+        if (inboxSwipeApplied) document("AndroidManifest.xml").use { it.addFeature(INBOX_SWIPE) }
+    }
+}
+
+@Suppress("unused")
+val inboxSwipeIosPatch = patch(
+    name = "iOS-style inbox swipe",
+    description = "Swipe a conversation to reveal its actions. Experimental on build 348119480. Starts off. Turn it on in HushMessenger settings > Controls.",
+    default = true,
+) {
+    category("Inbox")
+    compatibleWith(MessengerTarget.compatibility(mapOf("591.1.0.72.94" to listOf(348119480))))
+    dependsOn(settingsExtension, inboxSwipeResources)
+    execute {
+        val plan = findInboxSwipe(messengerClasses(), packageMetadata.versionCode)
+        validateControls(discoveredControls, inboxSwipeHooks - INBOX_SWIPE)
+        val home = discoveredControls.getValue(TAB_SWIPE).single()
+        val route = resolveTabSwipe(home) { classDefByOrNull(it) }
+        val stub = tabSwipeStub(route)
+        val view = mutableClassDefBy(home.definingClass).methods.single { it.hookId() == home.hookId() }
+        view.validateTabSwipe()
+        val extension = mutableClassDefBy(SWIPE_HOST)
+        val bridges = swipeBridges.map { bridge ->
+            val old = extension.methods.single { it.hookId() == bridge.id }
+            old to bridge.build(old).also { method -> checkSwipeBridge(method) { classDefByOrNull(it) } }
+        }
+        val methods = plan.hooks.map { m -> mutableClassDefBy(m.definingClass).methods.single { it.hookId() == m.hookId() } }
+        injectInboxSwipe(plan, methods)
+        for ((old, new) in bridges) extension.replaceDirectMethod(old, new)
+        view.injectTabSwipe()
+        stub.ensureTabSwipeRoute(route)
+        recordControl(INBOX_SWIPE)
+        inboxSwipeApplied = true
+    }
+}
+
 @Suppress("unused")
 val tabSwipePatch = controlPatch("tab_swipe", "Swipe between tabs",
     "Swipe sideways on your chats to move to the next tab in the bar at the bottom, instead of reaching down for its button. Hidden tabs are skipped, and a list that scrolls sideways keeps the swipe. Restart Messenger after you turn it on.",
@@ -1136,7 +1183,7 @@ val hideSearchStrangersPatch = controlPatch("search_strangers", "Hide people you
     "Hides the people you aren't friends with when you type in search, so you don't message a stranger by mistake. Your friends and groups still come up.", "Inbox", SEARCH_SECTIONS, SEARCH_ITEMS)
 @Suppress("unused")
 val confirmStrangersPatch = controlPatch("confirm_strangers", "Ask before messaging people you don't know",
-    "Holds the first Send in a chat with someone you aren't friends with and asks you to tap Send again. A second tap within 5 seconds sends it as a message request. Groups, pages and chats where they've written to you send right away.", "Inbox", CONFIRM_STRANGERS)
+    "Holds the first Send in a chat with someone you aren't friends with and asks you to tap Send again. A second tap within 5 seconds sends it as a message request. Groups, pages and chats where they've written to you send right away.", "Privacy", CONFIRM_STRANGERS)
 @Suppress("unused")
 val blockAiChatsPatch = controlPatch("ai_chat_block", "Block Meta AI chats",
     "Stops chats with Meta AI and other AI bots from opening, from search, a link or your chat list. A group with an AI in it still opens.", "Navigation", AI_CHAT_OPEN)

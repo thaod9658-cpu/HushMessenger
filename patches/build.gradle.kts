@@ -17,6 +17,18 @@ import org.gradle.jvm.tasks.Jar
 
 group = "com.sysadmindoc.hushmessenger"
 
+// The standalone compatibility tool and the Android patch consume one Java 11 DEX contract.
+val inboxGraphSource = tasks.register<Sync>("inboxGraphSource") {
+    from(rootProject.file("scripts/compat/InboxSwipeGraph.java"))
+    into(layout.buildDirectory.dir("generated/inboxGraph/compat"))
+}
+sourceSets.main { java.srcDir(layout.buildDirectory.dir("generated/inboxGraph")) }
+tasks.named("compileKotlin") { dependsOn(inboxGraphSource) }
+tasks.named<JavaCompile>("compileJava") {
+    dependsOn(inboxGraphSource)
+    options.release.set(11)
+}
+
 patches {
     about {
         name = "HushMessenger"
@@ -69,7 +81,7 @@ val requireNativeFixtures = tasks.register("requireNativeFixtures") {
 
 tasks.test {
     useJUnitPlatform {
-        excludeTags("native")
+        excludeTags("native", "inbox348119480")
     }
     maxHeapSize = "1536m"
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
@@ -97,6 +109,18 @@ val nativeTest = tasks.register<Test>("nativeTest") {
     if (nativeFixtureRoot.isNotBlank()) inputs.files(fileTree(nativeFixtureRoot) { include("*.apk") })
         .withPropertyName("nativeApks").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file("scripts/profiles")).withPropertyName("stockProfiles")
+}
+
+// Deliberately separate from the mandatory 23-APK release gate.
+tasks.register<Test>("inboxTargetTest") {
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("inbox348119480") }
+    maxHeapSize = "4g"
+    maxParallelForks = 1
+    inputs.file(providers.environmentVariable("HUSH_INBOX_APK"))
+    outputs.upToDateWhen { false }
 }
 
 tasks.named<Jar>("jar") {

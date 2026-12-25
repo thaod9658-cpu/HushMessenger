@@ -1743,6 +1743,13 @@ public class CompatReport {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 2 && "--inbox-swipe".equals(args[0])) {
+            var target = new File(args[1]);
+            if (!InboxSwipeGraph.SHA.equals(sha256(target))) throw new IllegalArgumentException("Expected stock 348119480");
+            var hooks = Controls.inboxSwipeTarget(loadDex(target));
+            hooks.forEach((key, methods) -> methods.forEach(m -> System.out.println(key + " " + m)));
+            return;
+        }
         try {
             report(args);
         } catch (Unreadable unreadable) {

@@ -931,6 +931,8 @@ people.title	Ocultar Personas que quizá conozcas
 people.description	Oculta las personas sugeridas en chats, búsqueda e historias, y en las pestañas Personas y Notificaciones. Ideal si solo quieres a gente que conoces.
 friend_requests.title	Ocultar solicitudes de amistad
 friend_requests.description	Oculta las tarjetas de solicitudes de amistad en tu lista de chats. No acepta ni rechaza a nadie.
+inbox_swipe_ios.title	Deslizar chats como en iOS
+inbox_swipe_ios.description	Desliza a la izquierda para ver Más y Archivar. Desliza a la derecha para marcar como leído o no leído. Los botones varían según el chat. Fijar está en Más. Reinicia Messenger después de activar esta opción.
 community_inbox.title	Ocultar chats de comunidades
 community_inbox.description	Oculta de tu lista principal de chats los chats de comunidades a las que te uniste. La búsqueda y las carpetas de comunidades siguen mostrándolos. La lista se actualiza la próxima vez que se refresque.
 growth.title	Ocultar avisos de crecimiento

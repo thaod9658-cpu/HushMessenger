@@ -931,6 +931,8 @@ people.title	Nascondi Persone che potresti conoscere
 people.description	Nasconde le persone suggerite in chat, ricerca e storie, e nelle schede Persone e Notifiche. Utile se vuoi solo le persone che conosci.
 friend_requests.title	Nascondi le richieste di amicizia
 friend_requests.description	Nasconde le schede delle richieste di amicizia nell'elenco delle chat. Non accetta e non rifiuta nessuno.
+inbox_swipe_ios.title	Scorrimento delle chat in stile iOS
+inbox_swipe_ios.description	Scorri verso sinistra per Altro e Archivia. Scorri verso destra per segnare la chat come letta o non letta. I pulsanti variano in base alla chat. Trovi Fissa in Altro. Riavvia Messenger dopo aver attivato questa opzione.
 community_inbox.title	Nascondi le chat delle community
 community_inbox.description	Nasconde le chat delle community a cui partecipi dall'elenco principale delle chat. La ricerca e le cartelle delle community le mostrano ancora. L'elenco si aggiorna al prossimo refresh.
 growth.title	Nascondi gli inviti a crescere

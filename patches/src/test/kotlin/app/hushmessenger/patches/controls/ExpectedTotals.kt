@@ -6,9 +6,11 @@ package app.hushmessenger.patches.controls
  */
 internal object ExpectedTotals {
     /** Settings controls, each its own patch. */
-    const val CONTROLS = 134
+    const val CONTROLS = 135
     /** Controls whose description sends people to HushMessenger settings > Controls. */
-    const val DIRECTED_CONTROLS = 133
+    const val DIRECTED_CONTROLS = 134
+    /** Opt-in, measured separately from the common release profile. */
+    const val INBOX_TARGET_HOOKS = 8
     /** Controls declared through controlPatch, whose injection HookInjectionReplayTest replays on the real builds. */
     const val REPLAYED_CONTROLS = 129
     /**

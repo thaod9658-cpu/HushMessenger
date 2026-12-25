@@ -931,6 +931,8 @@ people.title	隱藏你可能認識的人
 people.description	隱藏聊天、搜尋、限時動態，以及「聯絡人」與「通知」分頁中的推薦聯絡人。適合只想看到認識的人的使用者。
 friend_requests.title	隱藏交友邀請卡片
 friend_requests.description	隱藏聊天清單中的交友邀請卡片。不會接受或拒絕任何邀請。
+inbox_swipe_ios.title	iOS 風格的聊天室滑動操作
+inbox_swipe_ios.description	向左滑動以顯示「更多」和「封存」，向右滑動以標示為已讀或未讀。按鈕會因聊天室而異。「釘選」位於「更多」中。開啟後請重新啟動 Messenger。
 community_inbox.title	隱藏已加入的社群聊天室
 community_inbox.description	在主要聊天清單中隱藏已加入的社群聊天室。搜尋與社群資料夾仍會顯示這些聊天室。清單下次重新整理時生效。
 growth.title	隱藏互動推廣提示

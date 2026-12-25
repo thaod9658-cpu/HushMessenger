@@ -54,6 +54,13 @@ import static compat.Drawer.*;
 
 /** findControls: every control's hooks, found the way the patches find them. */
 final class Controls {
+    // Optional target, kept out of the 23-build record generator.
+    static Map<String,List<Method>> inboxSwipeTarget(List<ClassDef> classes) {
+        var home = tabSwipe(classes);
+        if (home.size() != 1 || !home.get(0).getDefiningClass().equals("LX/1rh;"))
+            throw new IllegalArgumentException("Missing unique Inbox home");
+        return Map.of("inbox_swipe_ios", Inbox.inboxSwipe(classes), "tab_swipe", home);
+    }
 
     /** A CQL result-set column a message row getter reads: column number, reader, return type. */
     record MessageColumn(int column, String reader, String returns) {}

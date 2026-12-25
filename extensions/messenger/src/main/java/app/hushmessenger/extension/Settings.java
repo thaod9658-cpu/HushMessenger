@@ -799,6 +799,9 @@ public final class Settings {
         }
         // Record calls and Live captions share the one audio choice native makes per run.
         if (CallRecording.KEY.equals(key) || CallCaptions.KEY.equals(key)) return CallRecording.heldPlayout(key);
+        if (InboxSwipe.KEY.equals(key)) {
+            return Boolean.FALSE.equals(inboxSwiping) && wouldUse(key) ? false : null;
+        }
         if (TabSwipe.KEY.equals(key)) {
             // The frame asks on every touch, so only a home screen built before the switch went on waits for a restart.
             Boolean swiping = tabSwiping;
@@ -1128,7 +1131,20 @@ public final class Settings {
 
     /** First answer this process gave on the home screen's swipe frame, or null before a home screen was built. */
     static volatile Boolean tabSwiping;
+    static volatile Boolean inboxSwiping;
     private static final Object TAB_SWIPE_LOCK = new Object();
+
+    static boolean inboxSwipe() {
+        Boolean held = inboxSwiping;
+        if (held == null) {
+            if (!HostScreens.started) HostScreens.initializeLate();
+            synchronized (TAB_SWIPE_LOCK) {
+                if (inboxSwiping == null) inboxSwiping = wouldUse(InboxSwipe.KEY);
+                held = inboxSwiping;
+            }
+        }
+        return held && wouldUse(InboxSwipe.KEY);
+    }
 
     /**
      * Whether the home screen's view goes inside the frame that watches for a sideways drag. Held for the run, so the

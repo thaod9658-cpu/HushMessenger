@@ -931,6 +931,8 @@ people.title	Tanıyor olabileceğin kişileri gizle
 people.description	Sohbetlerde, aramada, hikayelerde ve Kişiler ile Bildirimler sekmelerinde önerilen kişileri gizler. Yalnızca tanıdığın kişileri görmek istiyorsan işine yarar.
 friend_requests.title	Arkadaşlık isteği kartlarını gizle
 friend_requests.description	Sohbet listendeki arkadaşlık isteği kartlarını gizler. Kimseyi kabul etmez veya reddetmez.
+inbox_swipe_ios.title	iOS tarzı sohbet kaydırma
+inbox_swipe_ios.description	Diğer ve Arşivle için sola, okundu veya okunmadı olarak işaretlemek için sağa kaydırın. Düğmeler sohbete göre değişir. Sabitle seçeneği Diğer menüsündedir. Açtıktan sonra Messenger’ı yeniden başlatın.
 community_inbox.title	Katıldığın topluluk sohbetlerini gizle
 community_inbox.description	Katıldığın topluluk sohbetlerini ana sohbet listenden gizler. Arama ve topluluk klasörleri onları yine gösterir. Liste bir sonraki yenilenişinde güncellenir.
 growth.title	Büyüme önerilerini gizle

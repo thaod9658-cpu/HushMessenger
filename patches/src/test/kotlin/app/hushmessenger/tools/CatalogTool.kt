@@ -116,8 +116,11 @@ object CatalogTool {
             // Standalone patches that use recordControl directly instead of controlPatch:
             sequenceOf("material_you" to "Material You theme", "anonymous_stories" to "View stories anonymously",
                 "save_stories" to "Save any story", "chat_animation" to "Slide chats in and out",
-                "text_style" to "Bold and italic text")).toList()
-        val uiKeys = Regex("""^\s*\{"([a-z_]+)",""", RegexOption.MULTILINE).findAll(uiSource)
+                "text_style" to "Bold and italic text", "inbox_swipe_ios" to "iOS-style inbox swipe")).toList()
+        // HOME_GROUPS has its own rows that start with a key. Only CONTROLS declares capabilities.
+        val controls = Regex("""(?s)\bString\[\]\[\]\s+CONTROLS\s*=\s*\{(.*?)\}\s*;""")
+            .findAll(uiSource).single().groupValues[1]
+        val uiKeys = Regex("""^\s*\{"([a-z_]+)",""", RegexOption.MULTILINE).findAll(controls)
             .map { it.groupValues[1] }.toList()
         val factory = DocumentBuilderFactory.newInstance().apply {
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)

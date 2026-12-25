@@ -190,15 +190,33 @@ internal fun MutableMethod.validateTabSwipe(): Int {
     }
     if (parameterRegister(0) < 2) tabSwipeChanged("no two local registers in ${hookId()}")
     // The finder reads the same answer, so a build the discovery accepts is a build this injection fits.
-    return homeViewExit() ?: tabSwipeChanged("the view coming back from ${hookId()} can't be wrapped")
+    val checked = homeViewExit() ?: tabSwipeChanged("the view coming back from ${hookId()} can't be wrapped")
+    wrapped(checked)
+    return checked
 }
 
 /**
  * While Swipe between tabs is on, the home screen's view goes inside a frame that watches for a sideways drag and
  * changes tab on it. Off, Pause and safe mode the frame hands every touch straight through, exactly as before.
  */
+private fun MutableMethod.wrapped(exit: Int): Boolean {
+    val code = code()
+    val calls = code.indices.filter { code[it].method()?.toString() == TAB_SWIPE_WRAP }
+    if (calls.isEmpty()) return false
+    if (exit < 4 || calls.singleOrNull() != exit - 2 ||
+        code[exit - 4].opcode != Opcode.MOVE_OBJECT_FROM16 || code[exit - 4].register() != 0 ||
+        code[exit - 4].source() !in 0 until implementation!!.registerCount ||
+        code[exit - 3].opcode != Opcode.MOVE_OBJECT_FROM16 || code[exit - 3].register() != 1 ||
+        code[exit - 3].source() != parameterRegister(0) || code[exit - 2].opcode != Opcode.INVOKE_STATIC ||
+        code[exit - 2].reads() != listOf(0, 1) || code[exit - 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
+        code[exit - 1].register() != 0 || code[exit].register() != 0 ||
+        jumpTargets().any { it in exit - 4..exit }) tabSwipeChanged("conflicting home wrapper")
+    return true
+}
+
 internal fun MutableMethod.injectTabSwipe() {
     val exit = validateTabSwipe()
+    if (wrapped(exit)) return
     val root = getInstruction<OneRegisterInstruction>(exit).registerA
     addInstructions(exit, """
         move-object/from16 v0, v$root
@@ -210,12 +228,26 @@ internal fun MutableMethod.injectTabSwipe() {
 }
 
 /** The extension stub the route is written into, checked before any edit. */
-internal fun tabSwipeStub(): MutableMethod {
+internal fun tabSwipeStub(route: TabSwipeRoute): MutableMethod {
     val wrap = classDefByOrNull(TAB_SWIPE_EXTENSION)?.methods?.singleOrNull { it.hookId() == TAB_SWIPE_WRAP }
     if (wrap == null || !AccessFlags.STATIC.isSet(wrap.accessFlags) || !AccessFlags.PUBLIC.isSet(wrap.accessFlags)) extensionChanged()
     val stub = mutableClassDefBy(HOST_SCREENS).methods.singleOrNull { it.hookId() == TAB_SWIPE_ROUTE } ?: extensionChanged()
-    stub.validateRouteStub(TAB_SWIPE_ROUTE)
+    stub.hasTabSwipeRoute(route)
     return stub
+}
+
+private fun MutableMethod.hasTabSwipeRoute(route: TabSwipeRoute): Boolean {
+    val body = code()
+    if (hookId() == TAB_SWIPE_ROUTE && AccessFlags.STATIC.isSet(accessFlags) &&
+        !AccessFlags.PRIVATE.isSet(accessFlags) && implementation!!.tryBlocks.isEmpty() &&
+        body.size == 2 && body[0].opcode == Opcode.CONST_STRING && body[1].opcode == Opcode.RETURN_OBJECT &&
+        body[0].register() == body[1].register() && (body[0] as ReferenceInstruction).reference.toString() == route.toString()) return true
+    validateRouteStub(TAB_SWIPE_ROUTE)
+    return false
+}
+
+internal fun MutableMethod.ensureTabSwipeRoute(route: TabSwipeRoute) {
+    if (!hasTabSwipeRoute(route)) writeTabSwipeRoute(route)
 }
 
 internal fun MutableMethod.writeTabSwipeRoute(route: TabSwipeRoute) {

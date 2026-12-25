@@ -128,6 +128,18 @@ internal var messageRowInterface: String = ""
 
 internal fun Method.hookId() = "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
 
+// A measured, opt-in overlay. Do not register this key in the 23-build release profile.
+internal val inboxSwipeHooks = setOf(INBOX_SWIPE, TAB_SWIPE)
+
+internal fun findInboxSwipe(classes: Iterable<ClassDef>, version: String?): compat.InboxSwipeGraph.Plan {
+    if (version != "348119480") throw PatchException("inbox_swipe_ios requires stock build 348119480")
+    return try {
+        compat.InboxSwipeGraph.find(classes)
+    } catch (error: RuntimeException) {
+        throw PatchException("Inbox swipe discovery refused this build: ${error.message}")
+    }
+}
+
 /**
  * The finders' per-method checks that one shared walk answers, so a method's code is decoded once for all of them
  * instead of once per finder. A finder called outside [findControls] walks on its own and finds the same methods.
