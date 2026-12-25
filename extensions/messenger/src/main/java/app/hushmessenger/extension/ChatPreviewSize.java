@@ -50,10 +50,20 @@ public final class ChatPreviewSize {
      */
     public static void tapLayer(View layer) {
         try {
-            if (layer == null || PreviewTaps.adopt(layer) || !Settings.enabled(KEY)) return;
+            if (layer == null) return;
+            registerStyleLayer(layer);
+            if (PreviewTaps.adopt(layer) || !Settings.enabled(KEY)) return;
             layer.setOnTouchListener(new Drag(ViewConfiguration.get(layer.getContext()).getScaledTouchSlop()));
         } catch (Throwable error) {
             Settings.hookFailedPrivately(KEY, "Couldn't let the chat preview scroll", error);
+        }
+    }
+
+    private static void registerStyleLayer(View layer) {
+        try {
+            ChatPreviewStyle.registerLayer(layer);
+        } catch (Throwable error) {
+            Settings.hookFailedPrivately(ChatPreviewStyle.KEY, "Couldn't register the chat preview layer", error);
         }
     }
 

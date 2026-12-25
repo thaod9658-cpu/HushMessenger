@@ -47,6 +47,7 @@ public class MenuBlurTest {
         CrashGuard.resetForTests();
         Settings.hookErrors.clear();
         MenuBlur.resetForTests();
+        ChatPreviewStyle.resetForTests();
         MenuBlur.available = window -> true;
         MenuBlur.screenEffect = (screen, radius) -> effects.computeIfAbsent(screen, v -> new ArrayList<>()).add(radius);
         activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -56,6 +57,7 @@ public class MenuBlurTest {
         MenuBlur.available = stock;
         MenuBlur.screenEffect = effect;
         MenuBlur.resetForTests();
+        ChatPreviewStyle.resetForTests();
         Settings.hookErrors.clear();
         Settings.hookErrorLogged.clear();
     }
@@ -290,5 +292,39 @@ public class MenuBlurTest {
         assertTrue(SettingsActivity.EXPERIMENTAL.contains(MenuBlur.KEY));
         assertFalse(Settings.preferences.contains(MenuBlur.KEY));
         assertFalse(Settings.wouldUse(MenuBlur.KEY));
+    }
+
+    @Test public void chatPreviewIosBlocksMenuBlurForPreviewWithoutAffectingOtherDialogs() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S);
+        Settings.preferences.edit()
+            .putBoolean(MenuBlur.KEY, true)
+            .putBoolean(ChatPreviewStyle.KEY, true)
+            .commit();
+        MenuBlur.available = window -> false;
+
+        Dialog preview = shown();
+        FrameLayout root = new FrameLayout(activity);
+        android.widget.LinearLayout stack = new android.widget.LinearLayout(activity);
+        stack.setOrientation(android.widget.LinearLayout.VERTICAL);
+        FrameLayout card = new FrameLayout(activity);
+        card.addView(new FrameLayout(activity));
+        View tapLayer = new View(activity);
+        tapLayer.setTag(ChatPreviewStyle.TAP_TAG);
+        card.addView(tapLayer);
+        stack.addView(card);
+        root.addView(stack);
+        preview.setContentView(root);
+        ChatPreviewStyle.registerLayer(tapLayer);
+
+        MenuBlur.shown(preview);
+        assertTrue("MenuBlur must exit early for preview when chat_preview_ios is enabled", effects.isEmpty());
+        assertTrue(MenuBlur.blurredScreens.isEmpty());
+
+        Dialog regular = shown();
+        MenuBlur.shown(regular);
+        assertEquals(Integer.valueOf(1), MenuBlur.blurredScreens.get(activity.getWindow().getDecorView()));
+        regular.dismiss();
+        preview.dismiss();
+        shadowOf(Looper.getMainLooper()).idle();
     }
 }

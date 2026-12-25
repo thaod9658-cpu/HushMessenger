@@ -11,6 +11,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -99,22 +100,65 @@ private fun menuBlurChanged(method: Method): Nothing =
     throw PatchException("Messenger controls: DialogFragment's onStart or ReactionsBarFragment's onViewCreated in " +
         "${method.hookId()} no longer matches the tested build")
 
+private fun List<Instruction>.blurCallIndices(target: String): List<Int> =
+    indices.filter { this[it].blurMethod()?.toString() == target }
+
+private fun Instruction.isSingleRangeBlurCall(target: String, register: Int): Boolean {
+    val range = this as? RegisterRangeInstruction ?: return false
+    return opcode == Opcode.INVOKE_STATIC_RANGE &&
+        blurMethod()?.toString() == target &&
+        range.startRegister == register &&
+        range.registerCount == 1
+}
+
+/**
+ * Checks whether the method already holds the exact MenuBlur hook at its expected site, throwing on duplicate or
+ * misplaced calls. Returns true when already hooked, false when ready to inject.
+ */
+private fun Method.checkMenuBlurHookState(): Pair<Boolean, Pair<Int, Int>?> {
+    val code = implementation?.instructions?.toList() ?: menuBlurChanged(this)
+    val shownCalls = code.blurCallIndices(MENU_BLUR_CALL)
+    val inChatCalls = code.blurCallIndices(MENU_BLUR_IN_CHAT_CALL)
+    val site = menuBlurSite()
+    if (site != null) {
+        if (inChatCalls.isNotEmpty() || shownCalls.size > 1) menuBlurChanged(this)
+        if (shownCalls.isEmpty()) return false to site
+        val (at, dialog) = site
+        if (shownCalls[0] != at || !code[at].isSingleRangeBlurCall(MENU_BLUR_CALL, dialog)) menuBlurChanged(this)
+        return true to site
+    }
+    if (!isReactionsBarView()) menuBlurChanged(this)
+    if (shownCalls.isNotEmpty() || inChatCalls.size > 1) menuBlurChanged(this)
+    if (inChatCalls.isEmpty()) return false to null
+    val view = parameterRegister(1)
+    if (inChatCalls[0] != 0 || !code[0].isSingleRangeBlurCall(MENU_BLUR_IN_CHAT_CALL, view)) menuBlurChanged(this)
+    return true to null
+}
+
+/** Whether the method already holds exactly one valid MenuBlur call at its expected site. */
+internal fun Method.menuBlurHooked(): Boolean = try {
+    checkMenuBlurHookState().first
+} catch (_: PatchException) {
+    false
+}
+
 internal fun MutableMethod.validateMenuBlur() {
-    if (menuBlurSite() == null && !isReactionsBarView()) menuBlurChanged(this)
+    checkMenuBlurHookState()
 }
 
 /**
  * The dialog goes to the extension right after it's shown. It only changes the window, and Off leaves it as it was.
  * The in-chat menu's view goes first thing, before Messenger's own setup, which is left to run as it did.
+ * Repeated injection leaves an existing valid hook untouched and fails on duplicate or misplaced calls.
  */
 internal fun MutableMethod.injectMenuBlur() {
-    val site = menuBlurSite()
+    val (hooked, site) = checkMenuBlurHookState()
+    if (hooked) return
     if (site != null) {
         val (at, dialog) = site
         addInstructions(at, "invoke-static/range {v$dialog .. v$dialog}, $MENU_BLUR_CALL")
         return
     }
-    if (!isReactionsBarView()) menuBlurChanged(this)
     val view = parameterRegister(1)
     addInstructions(0, "invoke-static/range {v$view .. v$view}, $MENU_BLUR_IN_CHAT_CALL")
 }

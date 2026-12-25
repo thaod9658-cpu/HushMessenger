@@ -288,6 +288,7 @@ public class CompatReport {
         PATCHES.put("Hide the new message button", List.of("message_log_button"));
         PATCHES.put("Use your own font", List.of("font_layout", "font_repository", "font_roboto", "font_by_name", "font_input"));
         PATCHES.put("Blur behind menus", List.of("menu_blur"));
+        PATCHES.put("iOS-style chat preview", List.of("chat_preview_size", "menu_blur"));
         PATCHES.put("View stories anonymously", List.of("anonymous_stories"));
         PATCHES.put("Save any story", List.of("save_stories"));
         PATCHES.put("Slide chats in and out", List.of("chat_animation", "chat_fragment", "chat_inbox", "chat_legacy"));

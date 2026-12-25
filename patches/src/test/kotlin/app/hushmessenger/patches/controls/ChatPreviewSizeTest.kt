@@ -175,6 +175,7 @@ class ChatPreviewSizeTest {
     @Test fun keepTapsInThePreviewSharesTheHookAndItGoesInOnce() {
         assertEquals(setOf(CHAT_PREVIEW_SIZE), controlHooks.getValue(CHAT_PREVIEW_SIZE))
         assertEquals(setOf(CHAT_PREVIEW_SIZE, HIDDEN_CHAT_LIST, HIDDEN_CHAT_ROW, HIDDEN_CHAT_TAP), controlHooks.getValue("chat_preview_taps"))
+        assertEquals(setOf(CHAT_PREVIEW_SIZE, MENU_BLUR), controlHooks.getValue("chat_preview_ios"))
         val method = previewSizeView()
         assertTrue(!method.chatPreviewSizeHooked())
         injectControl(CHAT_PREVIEW_SIZE, mapOf(CHAT_PREVIEW_SIZE to listOf(method)))

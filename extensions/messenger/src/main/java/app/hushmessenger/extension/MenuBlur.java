@@ -65,6 +65,7 @@ public final class MenuBlur {
         // The long-press menu's own card (#176) rides along, since this is where every menu Messenger opens turns up.
         FloatingMenu.shown(dialog);
         try {
+            if (ChatPreviewStyle.suppressWindowBlur(dialog)) return;
             if (dialog == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !dialog.isShowing()) return;
             Window window = dialog.getWindow();
             if (window == null) return;

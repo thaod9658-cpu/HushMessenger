@@ -966,6 +966,8 @@ chat_preview_size.title	放大聊天室預覽
 chat_preview_size.description	長按聊天室時，讓預覽中的聊天內容有更多空間，並可在預覽中往回捲動查看。下方的選單維持固定高度，項目較多時可以捲動。
 chat_preview_taps.title	點按聊天室預覽不會開啟聊天室
 chat_preview_taps.description	長按聊天室時出現的預覽中，點按聊天內容不再會開啟聊天室。點按會直接傳到聊天室本身，所以前往最新訊息的向下箭頭可以使用，下方選單最上面的「開啟聊天室」則會開啟聊天室。
+chat_preview_ios.title	iOS 風格聊天室預覽
+chat_preview_ios.description	將長按聊天室預覽下方的選單調整為更緊湊、24dp 圓角的 iOS Liquid Glass 風格（依淺色/深色模式調整的半透明漸層、頂部高光與亮邊），並與預覽卡片對齊。保留原生標題、預覽內容、圖示與操作。僅適用於已有聊天室預覽的帳號。
 mark_read_action.title	隱藏「標示為已讀」
 mark_read_action.description	在長按聊天清單中的聊天室所顯示的選單中，隱藏「標示為已讀」，避免誤將聊天室標示為已讀。「標示為未讀」仍會保留。
 pinned_chats.title	置頂更多聊天室

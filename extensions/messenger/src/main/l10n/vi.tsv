@@ -966,6 +966,8 @@ chat_preview_size.title	Bản xem trước phòng chat lớn hơn
 chat_preview_size.description	Cho phòng chat thêm chỗ trong bản xem trước hiện ra khi nhấn giữ phòng chat, và cho phép cuộn lại để xem tin nhắn cũ ngay trong đó. Menu bên dưới giữ chiều cao cố định và cuộn được khi có nhiều mục.
 chat_preview_taps.title	Chạm trong bản xem trước không mở phòng chat
 chat_preview_taps.description	Chạm vào phòng chat trong bản xem trước hiện ra khi nhấn giữ phòng chat sẽ không mở nó nữa. Thao tác chạm đi thẳng vào phòng chat, nên mũi tên xuống tin nhắn mới nhất hoạt động, và Mở phòng chat ở đầu menu bên dưới sẽ mở phòng chat.
+chat_preview_ios.title	Xem trước phòng chat kiểu iOS
+chat_preview_ios.description	Làm gọn và bo tròn 24dp menu dưới thẻ xem trước khi nhấn giữ phòng chat theo phong cách kính lỏng iOS Liquid Glass (nền trong suốt gradient, ánh bóng đỉnh và viền sáng tự đổi theo Sáng/Tối), căn thẳng mép với thẻ. Giữ nguyên tiêu đề, nội dung xem trước, biểu tượng và các thao tác gốc. Chỉ áp dụng cho tài khoản đã có bản xem trước phòng chat.
 mark_read_action.title	Ẩn 'Đánh dấu là đã đọc'
 mark_read_action.description	Ẩn 'Đánh dấu là đã đọc' trong menu hiển thị khi nhấn giữ phòng chat trong danh sách trò chuyện, tránh việc vô tình đánh dấu phòng chat là đã đọc. 'Đánh dấu là chưa đọc' sẽ vẫn được giữ lại.
 pinned_chats.title	Ghim nhiều cuộc trò chuyện hơn

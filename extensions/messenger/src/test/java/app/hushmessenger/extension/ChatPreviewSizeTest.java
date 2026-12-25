@@ -49,10 +49,12 @@ public class ChatPreviewSizeTest {
         CrashGuard.resetForTests();
         CrashGuard.onProcessStart(context);
         PreviewTaps.resetForTests();
+        ChatPreviewStyle.resetForTests();
     }
 
     @After public void restore() {
         if (controller != null) controller.pause().stop().destroy();
+        ChatPreviewStyle.resetForTests();
         Settings.preferences.edit().clear().commit();
         Settings.hookErrors.clear();
     }
@@ -240,10 +242,22 @@ public class ChatPreviewSizeTest {
 
     @Test public void switchedOffTheLayerKeepsEveryTouch() {
         on(false);
+        Settings.preferences.edit().putBoolean(ChatPreviewStyle.KEY, true).commit();
         openPreview();
         drag(50, 300, 60);
         assertEquals(List.of(), chat.got);
         assertEquals(0, list.getScrollY());
         assertEquals(0, Settings.lastActive(ChatPreviewSize.KEY));
+        assertSame("Layer is still registered for chat_preview_ios when size is off",
+            layer, ChatPreviewStyle.findRegisteredTapLayer(preview));
+    }
+
+    @Test public void tapLayerRegistersForStyleEvenWhenKeepTapsAdoptsIt() {
+        on(false);
+        keepTaps(true);
+        Settings.preferences.edit().putBoolean(ChatPreviewStyle.KEY, true).commit();
+        openPreview();
+        assertSame("Layer is still registered for chat_preview_ios when taps adopts it",
+            layer, ChatPreviewStyle.findRegisteredTapLayer(preview));
     }
 }

@@ -164,6 +164,54 @@ class MenuBlurTest {
         assertStockKept(before, code.filterIndexed { i, _ -> i != show + 1 }, "onStart")
     }
 
+    @Test fun repeatedInjectionKeepsOneCallAtEachSiteAndRejectsDuplicates() {
+        assertEquals(setOf(CHAT_PREVIEW_SIZE, MENU_BLUR), controlHooks.getValue("chat_preview_ios"))
+
+        val dialogOnStart = onStart()
+        assertTrue(!dialogOnStart.menuBlurHooked())
+        dialogOnStart.injectMenuBlur()
+        val onceShown = dialogOnStart.code().map { "${it.opcode} ${it.reference()}" }
+        assertTrue(dialogOnStart.menuBlurHooked())
+        assertEquals(1, onceShown.count { it.endsWith(MENU_BLUR_CALL) })
+        dialogOnStart.validateMenuBlur()
+        dialogOnStart.injectMenuBlur()
+        assertEquals(onceShown, dialogOnStart.code().map { "${it.opcode} ${it.reference()}" })
+
+        val inChat = reactionsView()
+        assertTrue(!inChat.menuBlurHooked())
+        inChat.injectMenuBlur()
+        val onceInChat = inChat.code().map { "${it.opcode} ${it.reference()}" }
+        assertTrue(inChat.menuBlurHooked())
+        assertEquals(1, onceInChat.count { it.endsWith(MENU_BLUR_IN_CHAT_CALL) })
+        inChat.validateMenuBlur()
+        inChat.injectMenuBlur()
+        assertEquals(onceInChat, inChat.code().map { "${it.opcode} ${it.reference()}" })
+
+        val dupShown = onStart(ON_START_BODY.replace(SHOW, "$SHOW\ninvoke-static/range {v1 .. v1}, $MENU_BLUR_CALL\ninvoke-static/range {v1 .. v1}, $MENU_BLUR_CALL"))
+        val dupShownBefore = dupShown.code()
+        assertTrue(!dupShown.menuBlurHooked())
+        assertFailsWith<PatchException> { dupShown.validateMenuBlur() }
+        assertFailsWith<PatchException> { dupShown.injectMenuBlur() }
+        assertEquals(dupShownBefore, dupShown.code())
+
+        val misplacedShown = onStart("invoke-static/range {v1 .. v1}, $MENU_BLUR_CALL\n$ON_START_BODY")
+        assertTrue(!misplacedShown.menuBlurHooked())
+        assertFailsWith<PatchException> { misplacedShown.validateMenuBlur() }
+
+        val dupInChat = fixtureMethod(SYNTHETIC_IN_CHAT_MENU,
+            "invoke-static/range {v7 .. v7}, $MENU_BLUR_IN_CHAT_CALL\ninvoke-static/range {v7 .. v7}, $MENU_BLUR_IN_CHAT_CALL\n$REACTIONS_VIEW_BODY", 9)
+        val dupInChatBefore = dupInChat.code()
+        assertTrue(!dupInChat.menuBlurHooked())
+        assertFailsWith<PatchException> { dupInChat.validateMenuBlur() }
+        assertFailsWith<PatchException> { dupInChat.injectMenuBlur() }
+        assertEquals(dupInChatBefore, dupInChat.code())
+
+        val misplacedInChat = fixtureMethod(SYNTHETIC_IN_CHAT_MENU,
+            "$REACTIONS_VIEW_BODY".replace("return-void", "invoke-static/range {v7 .. v7}, $MENU_BLUR_IN_CHAT_CALL\nreturn-void"), 9)
+        assertTrue(!misplacedInChat.menuBlurHooked())
+        assertFailsWith<PatchException> { misplacedInChat.validateMenuBlur() }
+    }
+
     @Tag("native") @Test fun everySupportedBuildHooksDialogFragmentsOnStart() {
         val apks = stockApksByProfile()
         for (apk in apks) {

@@ -966,6 +966,8 @@ chat_preview_size.title	Daha büyük sohbet önizlemesi
 chat_preview_size.description	Bir sohbete basılı tuttuğunda açılan önizlemede sohbete daha fazla yer verir ve orada geriye doğru kaydırmana izin verir. Altındaki menünün yüksekliği sabit kalır ve daha fazla öğe olduğunda kaydırılır.
 chat_preview_taps.title	Dokunuşlar sohbet önizlemesinde kalsın
 chat_preview_taps.description	Bir sohbete basılı tuttuğunda açılan önizlemede sohbete dokunmak artık onu açmaz. Dokunuşların sohbetin kendisine gider, böylece en yeni mesaja inen ok çalışır. Altındaki menünün en üstündeki Sohbeti aç ise sohbeti açar.
+chat_preview_ios.title	iOS tarzı sohbet önizlemesi
+chat_preview_ios.description	Uzun basma sohbet önizlemesinin altındaki menüyü kartla hizalı, daha dar ve 24dp yuvarlatılmış iOS Liquid Glass stiline (açık/koyu temaya uyumlu yarı saydam gradyan, üst parlama ve ince çerçeve) dönüştürür. Özgün başlığı, önizlemeyi, simgeleri ve eylemleri korur. Yalnızca sohbet önizlemesi olan hesaplarda çalışır.
 mark_read_action.title	Okundu işaretleme seçeneğini gizle
 mark_read_action.description	Sohbet listende bir sohbete basılı tuttuğunda açılan menüdeki Okundu olarak işaretle seçeneğini gizler, böylece bir sohbeti yanlışlıkla okundu olarak işaretleyemezsin. Okunmadı olarak işaretle kalır.
 pinned_chats.title	Daha fazla sohbet sabitle
