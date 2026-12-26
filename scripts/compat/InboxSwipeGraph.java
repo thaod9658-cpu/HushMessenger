@@ -117,6 +117,7 @@ public final class InboxSwipeGraph {
         }
         boolean mentions(String symbol) {
             if (symbol.startsWith("(")) return method.toString().endsWith(symbol);
+            if (symbol.startsWith("method:")) return method.toString().equals(symbol.substring(7));
             for (var s:refs) if (s.contains(symbol)) return true;
             return false;
         }
@@ -180,11 +181,23 @@ public final class InboxSwipeGraph {
         one(byType,"LX/3IN;","swipeinbox:archive");
         one(byType,"LX/3Ii;","swipeinbox:more");
         one(byType,"LX/4a9;","swipeinbox:markread","swipeinbox:markunread","LX/8TG;->A03");
-        one(byType,"LX/4a6;","ARCHIVE","MORE","MARK_READ","MARK_UNREAD");
+        // These non-hook methods determine what a release does. Pin the enum assignments,
+        // the callback case and lastOrNull itself as well as the caller's control flow.
+        require(shape(one(byType,"LX/4a6;","ARCHIVE","UNARCHIVE","MORE","MARK_READ","MARK_UNREAD").method)
+            .equals("fe65e36c8e27c95fff0e3389a0e9d54fd7667b51a1afefa381411b6b3f52d2df"),"action enum");
+        require(shape(one(byType,"LX/24p;","ARCHIVED_FOLDER","INBOX").method)
+            .equals("03a9ed6d467d020dc0612dd9eed355d5ea12bcd6d74d0a92545c45d755839c8e"),"folder");
+        require(shape(one(byType,"LX/1Cr;","ARCHIVED","INBOX").method)
+            .equals("5d3a7f2156c148d6031a96b0263b640e49c4109f89769078343260b58d6b5737"),"summary folder");
+        require(shape(one(byType,"LX/4Ar;","swipeinbox:unarchive","LX/4a6;->A08:","LX/2lM;->A00(").method)
+            .equals("2f4abef40fd67930c3f4c380d442a9f9e7c88196edbe90ce1b108e3c79ad7957"),"unarchive callback");
         one(byType,"LX/2lT;","LX/3Ck;-><init>","LX/2se;->A00","LX/2se;->A01","LX/2si;","LX/2lT;->A07(");
         one(byType,"LX/2lT;","LX/7CN;->A07:LX/2si;","LX/7CN;->A0A:LX/8Bw;");
         one(byType,"LX/2si;","LX/2si;->A00:LX/2se;","Ljava/lang/Object;-><init>");
-        one(byType,"LX/2sk;","LX/2sk;->A00:LX/2se;","LX/Vlv;->A0m(","LX/2se;->A00:","LX/2se;->A01:",CLICK);
+        require(shape(one(byType,"LX/2sk;","LX/2sk;->A00:LX/2se;","LX/Vlv;->A0m(","LX/2se;->A00:","LX/2se;->A01:",CLICK).method)
+            .equals("958333d7ae900219da6da7eb89d4ac43b6cb3589eef99244e4e7e4dbec9f1c69"),"FDh last action");
+        require(shape(one(byType,"LX/Vlv;","method:LX/Vlv;->A0m(Ljava/util/List;)Ljava/lang/Object;").method)
+            .equals("320f62e6a8d3e8a2bf88ca70c0be2165ec96854e9cf99dc0694c2402cec28527"),"lastOrNull");
         one(byType,"LX/7CN;","LX/7Yt;","getScaledTouchSlop");
         require("Landroid/widget/FrameLayout;".equals(byType.get("LX/7Yt;").getSuperclass()),"wrapper superclass");
         one(byType,"LX/TQM;","LX/TQL;->A01:LX/4a8;","Ljava/util/List;");

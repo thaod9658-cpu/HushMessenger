@@ -47,6 +47,7 @@ class InboxSwipeTargetTest {
         for (version in controlProfiles.keys - 348119480)
             assertFailsWith<PatchException> { findInboxSwipe(classes, version.toString()) }
         val slice = classes.filter { it.type in setOf("LX/3AK;", "LX/3IN;", "LX/3Ii;", "LX/4a9;", "LX/4a6;",
+            "LX/4Ar;", "LX/24p;", "LX/1Cr;", "LX/Vlv;",
             "LX/2lT;", "LX/2si;", "LX/2sk;", "LX/7CN;", "LX/7Yt;", "LX/TQM;", "LX/TQL;", "LX/3Ck;", "LX/Dpo;") }
         assertEquals(8, findInboxSwipe(slice, "348119480").hooks.size)
         fun reject(input: List<ClassDef>) {
@@ -54,6 +55,8 @@ class InboxSwipeTargetTest {
             assertFailsWith<IllegalArgumentException> { InboxSwipeGraph.find(input) }
         }
         reject(slice + slice.first())
+        for (type in listOf("LX/4Ar;", "LX/24p;", "LX/1Cr;", "LX/Vlv;", "LX/2sk;"))
+            reject(slice.filterNot { it.type == type })
         for ((role, m) in plan.hooks.withIndex()) {
             val owner = index.getValue(m.definingClass)
             fun mutate(at: Int, replacement: String) {
@@ -127,7 +130,43 @@ class InboxSwipeTargetTest {
                 verify(m)
                 assertEquals(plan.hooks[n].implementation!!.tryBlocks.size, m.implementation!!.tryBlocks.size)
                 val calls = m.code().count { it.ref().startsWith(SWIPE_HOST) }
-                assertEquals(if (INBOX_SWIPE in order) listOf(2,3,1,1,1,1,2,1)[n] else 0, calls, m.hookId())
+                assertEquals(if (INBOX_SWIPE in order) listOf(2,3,1,1,3,1,2,1)[n] else 0, calls, m.hookId())
+                if (n == 6 && INBOX_SWIPE in order) {
+                    val code = m.code()
+                    val start = code.indexOfFirst { it.ref().startsWith("$SWIPE_HOST->opening(") }
+                    assertEquals(Opcode.IF_NEZ, code[start-6].opcode)
+                    assertEquals(Opcode.IF_EQZ, code[start-5].opcode)
+                    val pc = code.runningFold(0) { addr, i -> addr + i.codeUnits }
+                    fun target(i: Int) = pc.indexOf(pc[i] + (code[i] as OffsetInstruction).codeOffset)
+                    assertEquals(target(start-6),target(start-5))
+                    assertEquals(target(start-6),target(start+2))
+                    assertTrue(code.drop(target(start-6)).any { it.ref().startsWith("LX/7Yt;->A08(") })
+                }
+                if (n == 4 && INBOX_SWIPE in order) {
+                    val code = m.code()
+                    val drag = code.indexOfFirst { it.ref() == "$SWIPE_HOST->drag(Landroid/view/View;)Z" }
+                    assertTrue(code[drag-1].ref().endsWith("7Yt;->A02()V"))
+                    assertEquals(Opcode.IF_NEZ, code[drag+2].opcode)
+                    val pc = code.runningFold(0) { addr, i -> addr + i.codeUnits }
+                    val target = pc.indexOf(pc[drag+2] + (code[drag+2] as OffsetInstruction).codeOffset)
+                    assertTrue(code[target-1].ref().startsWith("LX/06V;->A0A("))
+                    assertTrue(code[target+1].opcode == Opcode.GOTO)
+                    assertTrue(code.subList(drag, target).any { it.ref().startsWith("LX/7Yt;->A08(") })
+                    assertEquals(1, code.count { it.ref().startsWith("$SWIPE_HOST->touch(") })
+                    val touch = code.indexOfFirst { it.ref().startsWith("$SWIPE_HOST->touch(") }
+                    assertTrue(code[touch-2].ref().endsWith("MotionEvent;->getAction()I"))
+                    assertEquals(Opcode.MOVE_RESULT, code[touch+1].opcode)
+                    assertEquals(2, (code[touch+1] as OneRegisterInstruction).registerA)
+                    assertEquals(Opcode.IF_EQ, code[touch+4].opcode)
+                    assertEquals(3, (code[touch+7] as NarrowLiteralInstruction).narrowLiteral)
+                    assertEquals(Opcode.IF_NE, code[touch+8].opcode)
+                    assertEquals("LX/7Yt;->A09(Z)V", code[touch+9].ref())
+                    assertEquals(5, (code[touch+9] as FiveRegisterInstruction).registerD)
+                    val finish = code.indexOfFirst { it.ref().startsWith("$SWIPE_HOST->finishRelease(") }
+                    assertEquals("LX/7Yt;->A09(Z)V", code[finish-1].ref())
+                    assertEquals(6, (code[finish-1] as FiveRegisterInstruction).registerD)
+                    assertEquals(Opcode.GOTO, code[finish+1].opcode)
+                }
             }
             if (order.isNotEmpty()) assertFailsWith<PatchException> { stub.ensureTabSwipeRoute(route.copy(config="wrong")) }
         }

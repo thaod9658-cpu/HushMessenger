@@ -46,7 +46,7 @@ internal fun injectInboxSwipe(plan: InboxSwipeGraph.Plan, methods: List<MutableM
     val action = touch.implementation!!.instructions.indexOfFirst {
         (it as? ReferenceInstruction)?.reference?.toString() == "$EVENT->getAction()I"
     } + 2
-    val snap = release.getInstruction(release.destination(plan.full - 1))
+    val stockFull = release.getInstruction(plan.full)
     val cancel = release.getInstruction(release.destination(plan.open - 1))
     val view = click.destination(plan.click)
     val invoke = click.destination(view + 2)
@@ -82,29 +82,61 @@ internal fun injectInboxSwipe(plan: InboxSwipeGraph.Plan, methods: List<MutableM
         if-nez v0, :stock
         return v0
     """.trimIndent(), ExternalLabel("stock", intercept.getInstruction(0)))
-    // Convert invalid gestures to the stock CANCEL path, keeping the host trace balanced.
+    // A02 mounts the real tray. A managed MOVE can now translate A0F directly, skipping
+    // A08's Litho width updates and the second, unflagged 06V haptic. Keep the common tail.
+    val move = touch.implementation!!.instructions.indexOfFirst {
+        (it as? ReferenceInstruction)?.reference?.toString() == "LX/7Yt;->A02()V"
+    }
+    val buzz = touch.implementation!!.instructions.indexOfFirst {
+        (it as? ReferenceInstruction)?.reference?.toString() == "LX/06V;->A0A(${VIEW}I)V"
+    }
+    if (move <= action || buzz <= move || touch.getInstruction(buzz + 1).opcode != Opcode.CONST_4)
+        refuse("unexpected MOVE tail")
+    val up = touch.implementation!!.instructions.indexOfLast {
+        (it as? ReferenceInstruction)?.reference?.toString() == "LX/7Yt;->A09(Z)V"
+    }
+    if (up <= buzz || touch.getInstruction(up + 1).opcode != Opcode.GOTO) refuse("unexpected UP tail")
+    touch.addInstructions(up + 1, "invoke-static {p0}, $SWIPE_HOST->finishRelease($VIEW)V")
+    touch.addInstructions(move + 1, """
+        invoke-static {p0}, $SWIPE_HOST->drag($VIEW)Z
+        move-result v0
+        if-nez v0, :handled
+    """.trimIndent(), ExternalLabel("handled", touch.getInstruction(buzz + 1)))
+    // touch() consumes a full UP before A09. Both that result and invalid gestures
+    // take the native animated CANCEL branch, keeping the host trace balanced.
     touch.addInstructions(action, """
         invoke-static {p0, p1, v2}, $SWIPE_HOST->touch($VIEW${EVENT}I)I
         move-result v2
     """.trimIndent())
     gate.addInstructions(0, """
-        invoke-static {p0}, $SWIPE_HOST->managed($VIEW)Z
+        invoke-static {p0, p1, p2}, $SWIPE_HOST->gate(${VIEW}Ljava/lang/Integer;F)I
         move-result v0
-        if-eqz v0, :stock
+        if-ltz v0, :stock
+        if-eqz v0, :blocked
+        const/4 v0, 0x1
+        return v0
+        :blocked
         const/4 v0, 0x0
         return v0
     """.trimIndent(), ExternalLabel("stock", gate.getInstruction(0)))
-    // v5 is dead after the threshold check. Even an unexpected true must not reach FDh.
+    // v5 is dead after the threshold check. Only an unmanaged row reaches the original FDh.
+    // Guard the stock FDh call too: a managed short release cannot fire again.
     release.addInstructions(plan.full, """
-        invoke-static {p0}, $SWIPE_HOST->managed($VIEW)Z
+        invoke-static {p0, v0, v1}, $SWIPE_HOST->dispatch(${VIEW}${OBJ}Ljava/lang/Integer;)I
         move-result v5
-        if-nez v5, :snap
-    """.trimIndent(), ExternalLabel("snap", snap))
+        if-ltz v5, :stock
+        goto/16 :cancel
+    """.trimIndent(), ExternalLabel("stock", stockFull), ExternalLabel("cancel", cancel))
     release.addInstructions(plan.open, """
         invoke-static {p0, v1}, $SWIPE_HOST->opening(${VIEW}Ljava/lang/Integer;)Z
         move-result v0
         if-eqz v0, :cancel
     """.trimIndent(), ExternalLabel("cancel", cancel))
+    // A09(true) must jump to the same animated close as a short cancelled pull.
+    val checkPull = plan.open - 5
+    if (release.getInstruction(checkPull).opcode != Opcode.IF_EQZ ||
+        release.getInstruction(checkPull - 1).opcode != Opcode.IF_NEZ ||
+        release.destination(checkPull) != release.destination(checkPull - 1)) refuse("unexpected A09 pull guard")
     // Split case 94 before its jump to the shared view getter. Other cases never enter our guard.
     click.addInstructions(plan.click, """
         invoke-virtual {v5}, LX/1Y7;->A00()$VIEW
@@ -145,6 +177,7 @@ internal val swipeBridges = buildList {
     field("$SWIPE_HOST->marks($OBJ)$OBJ", "LX/2se;", "A00:$LIST")
     field("$SWIPE_HOST->options($OBJ)$OBJ", "LX/2se;", "A01:$LIST")
     field("$SWIPE_HOST->callback($OBJ)$OBJ", "LX/4a8;", "A06:$FN")
+    field("$SWIPE_HOST->label($OBJ)$OBJ", "LX/4a8;", "A04:Ljava/lang/CharSequence;")
     field("$SWIPE_HOST->provider($OBJ)$OBJ", "LX/7Yt;", "A0G:LX/2si;")
     field("$SWIPE_HOST->handler($OBJ)$OBJ", "LX/7Yt;", "A0J:LX/8Bw;")
     field("$SWIPE_HOST->coordinator($OBJ)$OBJ", "LX/7Yt;", "A0I:LX/2lN;")
@@ -162,6 +195,45 @@ internal val swipeBridges = buildList {
         return-object v0
     """))
     field("$SWIPE_HOST->animator($OBJ)$OBJ", "LX/7Yt;", "A0B:Landroid/animation/ObjectAnimator;")
+    field("$SWIPE_HOST->content($VIEW)$OBJ", "LX/7Yt;", "A0F:Lcom/facebook/litho/LithoView;")
+    // Same mount table as ComponentHost.A0b(), without copying it into an ArrayList.
+    add(SwipeBridge("$SWIPE_HOST->mounted(${VIEW}I)$OBJ", 2, """
+        instance-of v0, p0, Lcom/facebook/litho/ComponentHost;
+        if-eqz v0, :none
+        check-cast p0, Lcom/facebook/litho/ComponentHost;
+        iget-object v0, p0, Lcom/facebook/litho/ComponentHost;->A0O:LX/0Am;
+        invoke-virtual {v0}, LX/0Am;->A00()I
+        move-result v1
+        if-ge p1, v1, :none
+        invoke-virtual {v0, p1}, LX/0Am;->A05(I)$OBJ
+        move-result-object v0
+        if-eqz v0, :none
+        check-cast v0, LX/2ch;
+        iget-object v0, v0, LX/2ch;->A05:$OBJ
+        return-object v0
+        :none
+        const/4 v0, 0x0
+        return-object v0
+    """))
+    add(SwipeBridge("$SWIPE_HOST->unwrap($OBJ)$OBJ", 1, """
+        instance-of v0, p0, LX/1WN;
+        if-eqz v0, :plain
+        check-cast p0, LX/1WN;
+        iget-object v0, p0, LX/1WN;->A00:Landroid/graphics/drawable/Drawable;
+        return-object v0
+        :plain
+        return-object p0
+    """))
+    add(SwipeBridge("$SWIPE_HOST->dragOrigin(${VIEW}Ljava/lang/Integer;)I", 1, """
+        check-cast p0, LX/7Yt;
+        iput-object p1, p0, LX/7Yt;->A0O:Ljava/lang/Integer;
+        const/4 v0, 0x0
+        iput-object v0, p0, LX/7Yt;->A0N:Ljava/lang/Integer;
+        iput v0, p0, LX/7Yt;->A08:I
+        iput v0, p0, LX/7Yt;->A0A:I
+        iget v0, p0, LX/7Yt;->A06:I
+        return v0
+    """))
     add(SwipeBridge("$SWIPE_HOST->make($LIST$LIST)$OBJ", 1, """
         new-instance v0, LX/2se;
         invoke-direct {v0, p0, p1}, LX/2se;-><init>($LIST$LIST)V
@@ -179,6 +251,28 @@ internal val swipeBridges = buildList {
         move-result v0
         return v0
     """))
+    add(SwipeBridge("$SWIPE_HOST->archived($OBJ)Z", 2, """
+        check-cast p0, $SUMMARY
+        iget-object v0, p0, $SUMMARY->A11:LX/1Cr;
+        sget-object v1, LX/1Cr;->A09:LX/1Cr;
+        if-ne v0, v1, :no
+        const/4 v0, 0x1
+        return v0
+        :no
+        const/4 v0, 0x0
+        return v0
+    """))
+    add(SwipeBridge("$SWIPE_HOST->nativeFull(${OBJ}Ljava/lang/Integer;)Z", 1, """
+        check-cast p0, LX/2sk;
+        invoke-virtual {p0, p1}, LX/2sk;->FDh(Ljava/lang/Integer;)Z
+        move-result v0
+        return v0
+    """))
+    add(SwipeBridge("$SWIPE_HOST->mirrorTray(${VIEW}Z)V", 0, """
+        check-cast p0, LX/7Yt;
+        iput-boolean p1, p0, LX/7Yt;->A0U:Z
+        return-void
+    """))
     add(SwipeBridge("$SWIPE_HOST->eligible($OBJ$OBJ)Z", 3, """
         check-cast p0, LX/2lM;
         check-cast p1, LX/2TL;
@@ -186,15 +280,21 @@ internal val swipeBridges = buildList {
         invoke-virtual {v0}, Lcom/facebook/common/util/TriState;->isSet()Z
         move-result v0
         if-nez v0, :no
-        sget-object v1, LX/24p;->A0A:LX/24p;
-        iget-object v0, p1, LX/2TL;->A03:LX/24p;
-        if-ne v0, v1, :no
+        iget-object v1, p1, LX/2TL;->A03:LX/24p;
         iget-object v0, p0, LX/2lM;->A0H:LX/24p;
         if-ne v0, v1, :no
         iget-object v2, p1, LX/2TL;->A02:$SUMMARY
         if-eqz v2, :no
         iget-object v0, v2, $SUMMARY->A11:LX/1Cr;
+        sget-object p0, LX/24p;->A0A:LX/24p;
+        if-ne v1, p0, :archived
         sget-object v1, LX/1Cr;->A0K:LX/1Cr;
+        goto :folder
+        :archived
+        sget-object p0, LX/24p;->A03:LX/24p;
+        if-ne v1, p0, :no
+        sget-object v1, LX/1Cr;->A09:LX/1Cr;
+        :folder
         if-ne v0, v1, :no
         iget-object v0, v2, $SUMMARY->A0f:$THREAD
         if-eqz v0, :no
@@ -234,7 +334,7 @@ internal val swipeBridges = buildList {
         return v0
         :archive
         sget-object v2, LX/4a6;->A02:LX/4a6;
-        if-ne v0, v2, :mark
+        if-ne v0, v2, :unarchive
         check-cast v1, LX/3IN;
         iget v2, v1, LX/3IN;->${'$'}t:I
         const/4 v3, 0x4
@@ -244,6 +344,19 @@ internal val swipeBridges = buildList {
         iget-object v2, v1, LX/3IN;->A01:$OBJ
         if-ne v2, p1, :no
         const/4 v0, 0x2
+        return v0
+        :unarchive
+        sget-object v2, LX/4a6;->A08:LX/4a6;
+        if-ne v0, v2, :mark
+        check-cast v1, LX/4Ar;
+        iget v2, v1, LX/4Ar;->${'$'}t:I
+        const/4 v3, 0x7
+        if-ne v2, v3, :no
+        iget-object v2, v1, LX/4Ar;->A00:$OBJ
+        if-ne v2, p2, :no
+        iget-object v2, v1, LX/4Ar;->A01:$OBJ
+        if-ne v2, p1, :no
+        const/4 v0, 0x5
         return v0
         :mark
         instance-of v2, v1, LX/4a9;
@@ -277,6 +390,31 @@ internal val swipeBridges = buildList {
         check-cast p0, LX/7Yt;
         invoke-virtual {p0}, LX/7Yt;->A0D()V
         return-void
+    """))
+    // H3 saves A0N into A0M before clearing the binding. A0O and the shared
+    // controller owner otherwise survive recycling. Never clear a sibling's owner.
+    add(SwipeBridge("$SWIPE_HOST->resetTray($VIEW)I", 3, """
+        check-cast p0, LX/7Yt;
+        const/4 v0, 0x0
+        iput-object v0, p0, LX/7Yt;->A0B:Landroid/animation/ObjectAnimator;
+        iput-object v0, p0, LX/7Yt;->A0L:Ljava/lang/Integer;
+        iput-object v0, p0, LX/7Yt;->A0M:Ljava/lang/Integer;
+        iput-object v0, p0, LX/7Yt;->A0P:Ljava/lang/String;
+        iput-boolean v0, p0, LX/7Yt;->A0T:Z
+        iput v0, p0, LX/7Yt;->A08:I
+        iput v0, p0, LX/7Yt;->A0A:I
+        sget-object v1, LX/0PC;->A0C:Ljava/lang/Integer;
+        iput-object v1, p0, LX/7Yt;->A0O:Ljava/lang/Integer;
+        sget-object v1, LX/0PC;->A0Y:Ljava/lang/Integer;
+        iput-object v1, p0, LX/7Yt;->A0N:Ljava/lang/Integer;
+        iget-object v1, p0, LX/7Yt;->A0I:LX/2lN;
+        if-eqz v1, :done
+        iget-object v2, v1, LX/2lN;->A00:LX/7Yt;
+        if-ne v2, p0, :done
+        iput-object v0, v1, LX/2lN;->A00:LX/7Yt;
+        :done
+        iget v0, p0, LX/7Yt;->A06:I
+        return v0
     """))
     add(SwipeBridge("$SWIPE_HOST->trayWidth(${VIEW}I)I", 1, """
         check-cast p0, LX/7Yt;

@@ -137,25 +137,31 @@ public final class TabSwipe {
             if (action == MotionEvent.ACTION_DOWN) clearOutside();
             try {
                 inbox.before(event, slop);
+                if (inbox.swallow) return true;
+                if (action == MotionEvent.ACTION_DOWN && inbox.outside) {
+                    outsideDown = MotionEvent.obtainNoHistory(event);
+                    postDelayed(dismissOutside, Math.max(1, ViewConfiguration.getLongPressTimeout() - 50));
+                }
+                if (!inbox.outside && outsideDown != null) clearOutside();
+                if (action == MotionEvent.ACTION_UP && inbox.outside) {
+                    cancelOutside();
+                    return true;
+                }
             } catch (RuntimeException | LinkageError error) {
+                clearOutside();
                 inbox.reset();
                 Settings.hookFailedPrivately(InboxSwipe.KEY, "Can't check the open tray", error);
                 return true;
-            }
-            if (inbox.swallow) return true;
-            if (action == MotionEvent.ACTION_DOWN && inbox.outside) {
-                outsideDown = MotionEvent.obtainNoHistory(event);
-                postDelayed(dismissOutside, Math.max(1, ViewConfiguration.getLongPressTimeout() - 50));
-            }
-            if (!inbox.outside && outsideDown != null) clearOutside();
-            if (action == MotionEvent.ACTION_UP && inbox.outside) {
-                cancelOutside();
-                return true;
+            } finally {
+                if (inbox.swallow && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL))
+                    inbox.reset();
             }
             try {
                 return super.dispatchTouchEvent(event);
             } finally {
-                if (action == MotionEvent.ACTION_CANCEL) {
+                if (action == MotionEvent.ACTION_UP) {
+                    inbox.finishTouch();
+                } else if (action == MotionEvent.ACTION_CANCEL) {
                     clearOutside();
                     inbox.reset();
                 }
@@ -174,6 +180,7 @@ public final class TabSwipe {
             super(context);
             this.route = route;
             this.home = home;
+            InboxSwipe.rememberHome(this);
             this.slop = ViewConfiguration.get(context).getScaledTouchSlop();
         }
 

@@ -52,6 +52,66 @@ public class InboxSwipeGestureTest {
         System.out.println("S4 seed=348119480 sequences=20000 accepted="+accepted+" incorrect="+wrong);
     }
 
+    @Test public void s4ReplayFullSwipeRetreatRebindAndSession() {
+        Random random = new Random(348119480L);
+        int accepted = 0, wrong = 0;
+        for (int n=0; n<20000; n++) {
+            InboxSwipeGesture g = new InboxSwipeGesture();
+            int sign = random.nextBoolean() ? 1 : -1;
+            boolean rtl = random.nextBoolean();
+            int side = InboxSwipeGesture.direction(sign,rtl);
+            long epoch = n;
+            int event = random.nextInt(10);
+            g.start(epoch,0,0,0,0);
+            assertTrue(g.move(epoch,10,0,1,sign*350,0,8,500,rtl,true));
+            g.gate(side,350,250,event != 0);
+            if (event == 1) {
+                g.move(epoch,20,0,1,sign*125,0,8,500,rtl,true);
+                g.gate(side,125,250,true);
+            }
+            if (event == 2) epoch += 2;
+            if (event == 3) g.cancel();
+            if (event == 4) g.move(epoch,20,0,2,sign*360,0,8,500,rtl,true);
+            g.up(epoch,0,1);
+            g.releaseAt(sign*(event == 5 ? 200 : 350),rtl);
+            boolean ready = event != 6 && g.crossed;
+            boolean sent = ready && g.consume(epoch,event == 7 ? 1-side : side,event != 8);
+            if (sent) accepted++;
+            if (sent != (event == 9) || sent && g.consume(epoch,side,true)) wrong++;
+        }
+        assertTrue(accepted>1500);
+        assertEquals(0,wrong);
+        System.out.println("S4 full seed=348119480 sequences=20000 accepted="+accepted+" incorrect="+wrong);
+    }
+
+    @Test public void s5FullThresholdAndRetreatInBothDirections() {
+        for (boolean rtl : new boolean[]{false,true}) for (int sign : new int[]{-1,1}) {
+            int side = InboxSwipeGesture.direction(sign,rtl);
+            int tray = side == 1 ? 200 : 100;
+            float threshold = InboxSwipeGesture.threshold(500,tray);
+            assertEquals(side == 1 ? 280f : 250f,threshold,0f);
+            assertEquals(0f,InboxSwipePill.blend(tray,tray,threshold),0f);
+            assertEquals(.5f,InboxSwipePill.blend((tray+threshold)/2,tray,threshold),.001f);
+            assertEquals(1f,InboxSwipePill.blend(threshold,tray,threshold),0f);
+            assertEquals(0f,InboxSwipePill.blend(Float.NaN,tray,threshold),0f);
+            InboxSwipeGesture g = new InboxSwipeGesture();
+            g.start(1,0,0,0,0);
+            assertTrue(g.move(1,5,0,1,sign*threshold,0,8,500,rtl,true));
+            assertFalse(g.gate(side,threshold-1,threshold,true));
+            assertFalse(g.gate(side,threshold,threshold,false));
+            assertFalse(g.gate(1-side,threshold,threshold,true));
+            assertTrue(g.gate(side,threshold,threshold,true));
+            assertTrue(g.move(1,10,0,1,sign*tray,0,8,500,rtl,true));
+            assertFalse(g.gate(side,tray,threshold,true));
+            assertTrue(g.up(1,0,1));
+            g.releaseAt(sign*threshold,rtl);
+            assertTrue(g.open(1,side,true));
+            assertFalse(g.gate(side,threshold,threshold,true));
+            g.cancel();
+            assertFalse(g.crossed);
+        }
+    }
+
     @Test public void s5StrictSlopDirectionAndNoAutomaticDispatch() {
         for (boolean rtl : new boolean[]{true,false}) for (int sign : new int[]{-1,1}) {
             for (int dx : new int[]{7,8,9,99,100,101,139,140,141,179,180,181,10000}) {
